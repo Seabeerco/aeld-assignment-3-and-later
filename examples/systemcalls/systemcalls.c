@@ -1,4 +1,8 @@
 #include "systemcalls.h"
+#include <unistd.h>
+#include <stdlib.h>    // system()
+#include <sys/wait.h>  // waitpid()
+#include <fcntl.h>
 
 /**
  * @param cmd the command to execute with system()
@@ -9,7 +13,8 @@
 */
 bool do_system(const char *cmd)
 {
-
+    if(system(cmd) != 0)
+        return false;
 /*
  * TODO  add your code here
  *  Call the system() function with the command set in the cmd
@@ -49,6 +54,39 @@ bool do_exec(int count, ...)
     // and may be removed
     command[count] = command[count];
 
+    bool ret = true;
+    pid_t pid = fork();
+    if(pid == 0)
+    {
+        execv(command[0],command);
+        _exit(7);
+    }
+    else if(pid < 0)
+    {
+        ret = false;
+    }
+    else{
+        pid_t tmp = 0;
+        int status = 0; 
+        tmp = waitpid(pid, &status, 0);
+        if(tmp == -1)
+        {
+            ret = false;
+        }
+        else
+        {
+            if(WIFEXITED(status))
+            {
+                if(WEXITSTATUS(status) != 0)
+                {
+                    ret = false;
+                }
+            }
+            else{
+                ret = false;
+            }
+        }
+    }
 /*
  * TODO:
  *   Execute a system command by calling fork, execv(),
@@ -61,7 +99,7 @@ bool do_exec(int count, ...)
 
     va_end(args);
 
-    return true;
+    return ret;
 }
 
 /**
@@ -85,15 +123,43 @@ bool do_exec_redirect(const char *outputfile, int count, ...)
     command[count] = command[count];
 
 
-/*
- * TODO
- *   Call execv, but first using https://stackoverflow.com/a/13784315/1446624 as a refernce,
- *   redirect standard out to a file specified by outputfile.
- *   The rest of the behaviour is same as do_exec()
- *
-*/
+    bool ret = true;
+    pid_t pid = fork();
+    if(pid == 0)
+    {
+        int fd = open(outputfile, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        dup2(fd, STDOUT_FILENO);
+        execv(command[0],command);
+        _exit(7);
+    }
+    else if(pid < 0)
+    {
+        ret = false;
+    }
+    else{
+        pid_t tmp = 0;
+        int status = 0; 
+        tmp = waitpid(pid, &status, 0);
+        if(tmp == -1)
+        {
+            ret = false;
+        }
+        else
+        {
+            if(WIFEXITED(status))
+            {
+                if(WEXITSTATUS(status) != 0)
+                {
+                    ret = false;
+                }
+            }
+            else{
+                ret = false;
+            }
+        }
+    }
 
     va_end(args);
 
-    return true;
+    return ret;
 }
